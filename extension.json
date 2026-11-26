@@ -1,0 +1,10 @@
+{
+    "id": "classic-tabs",
+    "name": "Classic Tabs",
+    "version": "1.0.0",
+    "description": "Shows the server navigation as a single horizontal tab bar again (scrolls sideways when it is too wide) instead of collapsing it into a dropdown.",
+    "ui": {
+        "entry": "dist/client.js",
+        "mode": "native"
+    }
+}

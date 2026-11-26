@@ -1,0 +1,81 @@
+name: Release
+
+# Runs whenever extension.json changes on main (e.g. a version bump), or by hand.
+on:
+  push:
+    branches: [main]
+    paths: [extension.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Read version from extension.json
+        id: meta
+        run: |
+          id=$(jq -r '.id' extension.json)
+          version=$(jq -r '.version' extension.json)
+
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "::error file=extension.json::No \"version\" found in extension.json"
+            exit 1
+          fi
+
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error file=extension.json::Version \"$version\" is not a valid semantic version"
+            exit 1
+          fi
+
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "zip=$id-$version.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.meta.outputs.tag }} already exists, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build ZIP
+        if: steps.exists.outputs.skip == 'false'
+        run: |
+          zip -r -X "${{ steps.meta.outputs.zip }}" extension.json dist README.md LICENSE
+          unzip -l "${{ steps.meta.outputs.zip }}"
+
+      - name: Create release
+        if: steps.exists.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
+            flags="--prerelease"
+          fi
+
+          gh release create "${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "Classic Tabs ${{ steps.meta.outputs.version }}" \
+            --generate-notes \
+            $flags

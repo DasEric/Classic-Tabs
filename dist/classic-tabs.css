@@ -1,0 +1,71 @@
+/*
+ * Classic Tabs
+ *
+ * The panel's SubNavigation measures its row and, when the core tabs no longer fit,
+ * collapses everything behind a "Konsole ▾" toggle (data-collapsed) or moves extension
+ * tabs into a "More" menu (data-overflowed). Here the row is made exactly as wide as its
+ * tabs, so the measurement always finds room: nothing collapses, nothing moves into the
+ * menu, and the bar scrolls sideways instead.
+ *
+ * The navigation root is recognised by one of the panel's own class names. Rules are
+ * unlayered on purpose: they beat the panel's layered Tailwind utilities. The optional
+ * sidebar mode (<html data-sub-navigation="side">) is left alone.
+ */
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scroll-behavior: smooth;
+    overscroll-behavior-x: contain;
+}
+
+/* The row: as wide as its tabs, but at least the content width so a short bar stays aligned. */
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > div {
+    width: max-content;
+    min-width: min(100%, var(--layout-content-width, 75rem));
+    max-width: none;
+    flex-wrap: nowrap;
+}
+
+/* A sliver of slack the panel does not count as a tab, against sub-pixel rounding. */
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > div::after {
+    content: '';
+    flex: 0 0 2px;
+}
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > div > * {
+    flex-shrink: 0;
+}
+
+/* Safety net, should the panel collapse anyway: keep the bar, drop the toggle and the "More" menu. */
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > button {
+    display: none;
+}
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'][data-collapsed] > div {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
+    padding-bottom: 0;
+}
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > div > [data-overflowed] {
+    display: inline-block;
+}
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex'] > div > span:last-child {
+    display: none;
+}
+
+/* Safari, where the panel hides the scrollbar through the pseudo-element. */
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex']::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+}
+
+:root:not([data-sub-navigation='side']) div[class*='[&[data-collapsed]>button]:flex']::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
+    border-radius: 3px;
+}
